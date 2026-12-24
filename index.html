@@ -1,0 +1,1352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F6F0E6">
+<title>Paper Grain Lab — Paper grain &amp; vignette compositor by Sungmin Shin Studio</title>
+<meta name="description" content="Add paper grain and vignette to any image in your browser. Compare before and after, preview five textures, and export a clean PNG. Images never leave your device.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23F6F0E6'/%3E%3Crect x='2' y='2' width='12' height='12' fill='none' stroke='%23241A14' stroke-width='1.5'/%3E%3Crect x='5.5' y='5.5' width='5' height='5' fill='%23A64228'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#F6F0E6;
+    --surface:#EFE7DA;
+    --surface-2:#FBF8F3;
+    --border:rgba(36,26,20,0.14);
+    --border-strong:rgba(36,26,20,0.30);
+    --ink:#241A14;
+    --muted:#645449;
+    --accent:#A64228;
+    --accent-deep:#8C3520;
+    --serif:Georgia,"Times New Roman",serif;
+    --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  button{font:inherit;color:inherit}
+  a{color:inherit}
+  [hidden]{display:none !important}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  .page{max-width:1240px;margin:0 auto;padding:0 28px 34px}
+
+  /* ---------- Masthead ---------- */
+  .masthead{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0 16px;border-bottom:1px solid var(--border)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand svg{flex:none}
+  .brand-name{font-family:var(--serif);font-size:21px;letter-spacing:-0.005em;white-space:nowrap}
+  .brand-by{color:var(--muted);font-size:12.5px;white-space:nowrap;padding-left:10px;border-left:1px solid var(--border-strong)}
+  .masthead-link{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:500;letter-spacing:.01em;text-decoration:none;color:var(--muted);white-space:nowrap;padding:4px 0;transition:color .15s}
+  .masthead-link:hover{color:var(--ink)}
+  .masthead-link .long{display:inline}
+  .masthead-link .short{display:none}
+  .masthead-link .arrow{color:inherit;font-weight:400;opacity:.75;transition:opacity .15s}
+  .masthead-link:hover .arrow{opacity:1}
+
+  /* ---------- Intro ---------- */
+  .intro{padding:26px 0 24px;max-width:860px}
+  .kicker{margin:0;font-size:10.5px;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:var(--accent)}
+  .intro h1{font-family:var(--serif);font-weight:400;font-size:clamp(30px,3.5vw,46px);line-height:1.07;letter-spacing:-0.012em;margin:10px 0 12px}
+  .lede{margin:0;color:var(--muted);font-size:15px;line-height:1.62;max-width:66ch}
+
+  /* ---------- Studio grid ---------- */
+  .studio{display:grid;grid-template-columns:minmax(0,1.47fr) minmax(0,1fr);gap:36px;align-items:start}
+  .col-left{min-width:0;container-type:inline-size}
+  .col-right{min-width:0;display:flex;flex-direction:column;gap:16px}
+
+  /* ---------- Source bar ---------- */
+  .source-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .source-group{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+  .seg{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--border);border-radius:3px;background:var(--surface-2);font-size:12.5px;font-weight:500;color:var(--ink);cursor:pointer;white-space:nowrap;transition:border-color .15s,background-color .15s,color .15s}
+  .seg:hover{border-color:var(--border-strong)}
+  .seg[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface-2)}
+  .seg-upload{border-style:dashed;border-color:var(--border-strong);background:transparent}
+  .seg-upload:hover{background:var(--surface)}
+  .seg .short{display:none}
+
+  /* ---------- Stage ---------- */
+  .stage-wrap{display:flex;justify-content:center;width:100%}
+  .stage{position:relative;border:1px solid var(--border);border-radius:3px;background:var(--surface);overflow:hidden;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none;max-width:100%}
+  .stage canvas{display:block;width:100%;height:100%}
+  .tag{position:absolute;top:12px;font-size:9.5px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;line-height:1;padding:5px 7px 4px;border-radius:2px;background:rgba(251,248,243,0.88);color:var(--ink);border:1px solid rgba(36,26,20,0.10);pointer-events:none}
+  .tag-before{left:12px}
+  .tag-after{right:12px}
+  .preview-tag{position:absolute;right:12px;bottom:12px;font-size:9.5px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;line-height:1;padding:5px 8px 4px;border-radius:2px;background:var(--accent);color:var(--surface-2);pointer-events:none}
+  .divider{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:var(--surface-2);box-shadow:0 0 0 1px rgba(36,26,20,0.22);pointer-events:none}
+  .handle{position:absolute;top:50%;left:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:1px solid rgba(36,26,20,0.32);background:var(--surface-2);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:ew-resize;touch-action:none;padding:0;transition:transform .12s ease}
+  .handle:hover{transform:scale(1.06)}
+  .handle:active{transform:scale(0.98)}
+  .handle svg{display:block}
+  .drop-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(246,240,230,0.88);pointer-events:none;z-index:5}
+  .drop-overlay span{font-size:12px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:var(--accent);border:1px dashed var(--accent);padding:12px 18px;border-radius:3px;background:var(--surface-2)}
+  .stage-wrap.is-dragging .drop-overlay{display:flex}
+
+  .stage-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .stage-meta .hint{white-space:nowrap}
+
+  /* ---------- Presets ---------- */
+  .preset-block{margin-top:18px}
+  .preset-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .block-label{margin:0;font-size:10.5px;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:var(--muted)}
+  .swipe-hint{display:none;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .preset-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  .preset{display:flex;flex-direction:column;min-width:0;padding:0;border:1px solid var(--border);border-radius:3px;background:var(--surface-2);overflow:hidden;text-align:left;cursor:pointer;transition:border-color .15s}
+  .preset:hover{border-color:var(--border-strong)}
+  .preset[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+  .preset-swatch{display:block;width:100%;height:44px;border-bottom:1px solid var(--border);overflow:hidden;background:var(--surface)}
+  .preset-swatch canvas{display:block;width:100%;height:100%}
+  .preset-meta{display:flex;flex-direction:column;gap:2px;padding:8px 10px 10px;min-width:0}
+  .preset-name{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;font-size:12.5px;font-weight:600;line-height:1.2;letter-spacing:-0.005em;white-space:nowrap}
+  .preset-name .preset-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .preset-name .lock{display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none}
+  .preset-name .lock svg{display:block;width:9px;height:10px}
+  .preset-note{font-size:10.5px;color:var(--muted);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* When the studio column is narrow (tablets / narrow two-column), turn the
+     preset row into the same compact single-row snap strip used on mobile. */
+  @container (max-width: 620px){
+    .swipe-hint{display:inline}
+    .preset-grid{display:flex;grid-template-columns:none;gap:8px;padding:2px 0 6px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:0;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+    .preset-grid::-webkit-scrollbar{display:none}
+    .preset{flex:0 0 106px;scroll-snap-align:start}
+    .preset-swatch{height:38px}
+    .preset-meta{padding:7px 8px 8px}
+    .preset-name{font-size:11.5px;gap:4px;letter-spacing:-0.01em}
+    .preset-name .lock svg{width:8px;height:9px}
+    .preset-note{font-size:9.5px}
+  }
+
+  /* ---------- Panels ---------- */
+  .panel{border:1px solid var(--border);background:var(--surface-2);border-radius:4px;padding:18px 20px 20px}
+  .panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .panel-head h2{margin:0;font-family:var(--serif);font-weight:400;font-size:20px;letter-spacing:-0.005em;line-height:1.15}
+  .panel-aside{font-size:11.5px;color:var(--muted);white-space:nowrap}
+
+  .control{margin-bottom:14px}
+  .control-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+  .control label{font-size:13px;font-weight:500;letter-spacing:.01em}
+  .control output{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+
+  input[type="range"]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:28px;margin:0;background:transparent;cursor:pointer;--fill:0%}
+  input[type="range"]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--accent) 0 var(--fill),rgba(36,26,20,0.18) var(--fill) 100%)}
+  input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7.5px;border-radius:50%;background:var(--surface-2);border:1.5px solid var(--ink);box-shadow:none}
+  input[type="range"]:hover::-webkit-slider-thumb{background:var(--surface)}
+  input[type="range"]:focus-visible{outline:none}
+  input[type="range"]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px rgba(166,66,40,0.28)}
+  input[type="range"]::-moz-range-track{height:3px;border-radius:2px;background:rgba(36,26,20,0.18)}
+  input[type="range"]::-moz-range-progress{height:3px;border-radius:2px;background:var(--accent)}
+  input[type="range"]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--surface-2);border:1.5px solid var(--ink)}
+
+  .actions{display:flex;gap:8px;margin-top:16px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 16px;border-radius:3px;border:1px solid transparent;font-size:13.5px;font-weight:600;letter-spacing:.01em;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s}
+  .btn-primary{flex:1 1 auto;background:var(--ink);color:var(--surface-2)}
+  .btn-primary:hover{background:#3A2C23}
+  .btn-accent{flex:1 1 auto;background:var(--accent);color:var(--surface-2)}
+  .btn-accent:hover{background:var(--accent-deep)}
+  .btn-ghost{flex:none;background:transparent;border-color:var(--border-strong);color:var(--ink);padding:0 14px}
+  .btn-ghost:hover{background:var(--surface)}
+  .btn-secondary{background:transparent;border-color:var(--border-strong);color:var(--ink)}
+  .btn-secondary:hover{background:var(--surface);border-color:var(--ink)}
+  .btn .arrow{font-weight:400}
+  .kit-loud,.kit-quiet{display:inline-flex;align-items:center;gap:8px}
+  .kit-quiet{display:none}
+  .btn-kit.is-secondary .kit-loud{display:none}
+  .btn-kit.is-secondary .kit-quiet{display:inline-flex}
+
+  .lock-note{margin:12px 0 0;padding:10px 12px;border-left:2px solid var(--accent);border-radius:0 3px 3px 0;background:rgba(166,66,40,0.065);font-size:12.5px;line-height:1.55;color:var(--ink)}
+  .lock-note strong{font-weight:600}
+
+  /* ---------- Palettes ---------- */
+  .palettes{padding-bottom:14px}
+  .palette-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 0}
+  .palette-row + .palette-row{border-top:1px solid var(--border)}
+  .palette-name{flex:0 0 104px;font-family:var(--serif);font-size:14px;letter-spacing:-0.003em}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+  .chip{position:relative;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px 0 6px;border:1px solid var(--border);border-radius:3px;background:var(--surface-2);cursor:pointer;transition:border-color .15s}
+  .chip:hover{border-color:var(--border-strong)}
+  .chip-dot{width:14px;height:14px;border-radius:2px;border:1px solid rgba(36,26,20,0.28);flex:none}
+  .chip-hex{font-size:11.5px;font-weight:600;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+  .chip.is-copied{border-color:var(--ink)}
+  .chip.is-copied::after{content:"Copied";position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);background:var(--ink);color:var(--surface-2);font-size:10px;font-weight:600;letter-spacing:.05em;line-height:1;padding:4px 6px 3px;border-radius:2px;white-space:nowrap;pointer-events:none;animation:chipPop .16s ease-out}
+  @keyframes chipPop{from{opacity:0;transform:translate(-50%,3px)}to{opacity:1;transform:translate(-50%,0)}}
+
+  /* ---------- Conversion card ---------- */
+  .conversion{border:1px solid var(--border);border-top:3px solid var(--accent);background:var(--surface-2);border-radius:0 0 4px 4px;padding:20px 22px 22px}
+  .conversion h3{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.24;letter-spacing:-0.008em;margin:9px 0 10px}
+  .conversion-copy{margin:0;color:var(--muted);font-size:13.5px;line-height:1.6}
+  .kit-list{list-style:none;margin:13px 0 17px;padding:0;display:flex;flex-direction:column;gap:5px}
+  .kit-list li{position:relative;padding-left:14px;font-size:12.5px;line-height:1.5;color:var(--ink)}
+  .kit-list li::before{content:"";position:absolute;left:0;top:.68em;width:6px;height:1.5px;background:var(--accent)}
+  .conversion .btn{width:100%;height:46px}
+  .conversion-foot{margin:10px 0 0;font-size:11.5px;color:var(--muted);text-align:center}
+
+  /* ---------- Footer ---------- */
+  .footer{margin-top:32px;padding-top:15px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12.5px;color:var(--muted)}
+  .footer .dot{color:var(--accent)}
+
+  /* ---------- Toast ---------- */
+  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,8px);background:var(--ink);color:var(--surface-2);font-size:12.5px;font-weight:500;letter-spacing:.01em;padding:9px 15px 8px;border-radius:3px;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;z-index:50;max-width:calc(100vw - 32px);text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1000px){
+    .studio{grid-template-columns:minmax(0,1fr);gap:22px}
+    .col-right{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+    .col-right .panel.adjustments{grid-column:1 / -1}
+    .col-right .conversion{grid-column:1 / -1}
+  }
+  @media (max-width: 720px){
+    .col-right{display:flex;align-items:stretch}
+  }
+  @media (max-width: 560px){
+    .page{padding:0 16px 28px}
+    .masthead{padding:16px 0 12px}
+    .brand-by{display:none}
+    .masthead-link .long{display:none}
+    .masthead-link .short{display:inline}
+    .intro{padding:20px 0 18px}
+    .lede{font-size:14px}
+    .col-right{gap:14px}
+    .preset-block{margin-top:14px;margin-left:-16px;margin-right:-16px}
+    .preset-head{padding:0 16px}
+    .swipe-hint{display:inline}
+    .preset-grid{display:flex;grid-template-columns:none;gap:8px;padding:2px 16px 6px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:16px;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+    .preset-grid::-webkit-scrollbar{display:none}
+    .preset{flex:0 0 106px;scroll-snap-align:start}
+    .preset-swatch{height:38px}
+    .preset-meta{padding:7px 8px 8px}
+    .preset-name{font-size:11.5px;gap:4px;letter-spacing:-0.01em}
+    .preset-name .lock svg{width:8px;height:9px}
+    .preset-note{font-size:9.5px}
+    .panel{padding:18px 16px}
+    .conversion{padding:18px 16px}
+    .panel-head{margin-bottom:12px}
+    .conversion h3{font-size:21px}
+    .palette-name{flex-basis:100%}
+    .stage-meta .hint{white-space:normal}
+    .seg{height:36px;padding:0 10px}
+    .seg .long{display:none}
+    .seg .short{display:inline}
+    input[type="range"]{height:36px}
+    input[type="range"]::-webkit-slider-thumb{width:22px;height:22px;margin-top:-9.5px}
+    input[type="range"]::-moz-range-thumb{width:20px;height:20px}
+    .control{margin-bottom:10px}
+    .control-head{margin-bottom:2px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div class="brand">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="0.75" y="0.75" width="14.5" height="14.5" fill="none" stroke="#241A14" stroke-width="1.5"/><rect x="4.75" y="4.75" width="6.5" height="6.5" fill="#A64228"/></svg>
+      <span class="brand-name">Paper Grain Lab</span>
+      <span class="brand-by">by Sungmin Shin Studio</span>
+    </div>
+    <a class="masthead-link" href="https://kkssm.gumroad.com/l/fldblf" target="_blank" rel="noopener noreferrer"><span class="long">Full kit ($5)</span><span class="short">$5</span><span class="arrow" aria-hidden="true">↗</span></a>
+  </header>
+
+  <section class="intro" aria-labelledby="pageTitle">
+    <p class="kicker">Editorial compositor · Browser-local</p>
+    <h1 id="pageTitle">Paper grain and vignette,<br>with room to compare.</h1>
+    <p class="lede">Load a photo or one of our sample cards, choose a texture, and drag the divider to see the grain land. Export a clean PNG at full resolution — every pixel stays in your browser.</p>
+  </section>
+
+  <main class="studio">
+
+    <!-- ============ LEFT: studio ============ -->
+    <section class="col-left" aria-label="Studio preview">
+
+      <div class="source-bar">
+        <div class="source-group" role="group" aria-label="Image source">
+          <button class="seg" id="btnSample1" type="button" aria-pressed="true" aria-label="Sample 01 — Clay Editorial Note"><span class="long">Sample 01 · Clay Editorial Note</span><span class="short">Sample 01</span></button>
+          <button class="seg" id="btnSample2" type="button" aria-pressed="false" aria-label="Sample 02 — Nocturne Poster"><span class="long">Sample 02 · Nocturne Poster</span><span class="short">Sample 02</span></button>
+        </div>
+        <button class="seg seg-upload" id="btnUpload" type="button">
+          <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 10V2M3.5 5.2 7 1.7l3.5 3.5M2 12.3h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Upload image
+        </button>
+      </div>
+
+      <div class="stage-wrap" id="stageWrap">
+        <div class="stage" id="stage" aria-label="Before and after preview">
+          <canvas id="view"></canvas>
+          <span class="tag tag-before" aria-hidden="true">Before</span>
+          <span class="tag tag-after" aria-hidden="true">After</span>
+          <span class="preview-tag" id="previewTag" hidden>Preview</span>
+          <div class="divider" id="divider" aria-hidden="true"></div>
+          <button class="handle" id="handle" type="button" role="slider" aria-label="Before and after divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-orientation="horizontal">
+            <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><path d="M6 1.5 1.5 6 6 10.5M12 1.5 16.5 6 12 10.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="drop-overlay" id="dropOverlay" aria-hidden="true"><span>Drop image to load</span></div>
+        </div>
+      </div>
+
+      <div class="stage-meta">
+        <span id="imgMeta">Sample 01 — Clay Editorial Note · 1200 × 1500 px</span>
+        <span class="hint">Drag the divider to compare</span>
+      </div>
+
+      <div class="preset-block">
+        <div class="preset-head">
+          <p class="block-label" id="presetLabel">Texture preset</p>
+          <span class="swipe-hint" aria-hidden="true">Swipe →</span>
+        </div>
+        <div class="preset-grid" id="presetGrid" role="group" aria-labelledby="presetLabel"></div>
+      </div>
+
+    </section>
+
+    <!-- ============ RIGHT: controls & conversion ============ -->
+    <aside class="col-right" aria-label="Controls and kit">
+
+      <section class="panel adjustments" aria-labelledby="adjTitle">
+        <div class="panel-head">
+          <h2 id="adjTitle">Adjustments</h2>
+          <span class="panel-aside" id="presetDesc">Clay · Free</span>
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <label for="grainRange">Grain intensity</label>
+            <output id="grainOut" for="grainRange">5.0%</output>
+          </div>
+          <input type="range" id="grainRange" min="0" max="12" step="0.5" value="5" style="--fill:41.67%">
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <label for="vigRange">Vignette</label>
+            <output id="vigOut" for="vigRange">30%</output>
+          </div>
+          <input type="range" id="vigRange" min="0" max="45" step="1" value="30" style="--fill:66.67%">
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="downloadBtn" type="button">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v8M3.4 6.1 7 9.7l3.6-3.6M2 12.4h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download PNG
+          </button>
+          <a class="btn btn-accent" id="unlockBtn" href="https://kkssm.gumroad.com/l/fldblf" target="_blank" rel="noopener noreferrer" hidden>Get Full Kit ($5) to Unlock <span class="arrow" aria-hidden="true">↗</span></a>
+          <button class="btn btn-ghost" id="resetBtn" type="button">Reset</button>
+        </div>
+
+        <p class="lock-note" id="lockNote" hidden></p>
+      </section>
+
+      <section class="panel palettes" aria-labelledby="palTitle">
+        <div class="panel-head">
+          <h2 id="palTitle">Palettes</h2>
+          <span class="panel-aside">Click a swatch to copy</span>
+        </div>
+
+        <div class="palette-row">
+          <span class="palette-name">Clay Ledger</span>
+          <div class="chips">
+            <button class="chip" type="button" data-hex="#F6F0E6" aria-label="Copy HEX #F6F0E6"><span class="chip-dot" style="background:#F6F0E6"></span><span class="chip-hex">#F6F0E6</span></button>
+            <button class="chip" type="button" data-hex="#241A14" aria-label="Copy HEX #241A14"><span class="chip-dot" style="background:#241A14"></span><span class="chip-hex">#241A14</span></button>
+            <button class="chip" type="button" data-hex="#A64228" aria-label="Copy HEX #A64228"><span class="chip-dot" style="background:#A64228"></span><span class="chip-hex">#A64228</span></button>
+          </div>
+        </div>
+
+        <div class="palette-row">
+          <span class="palette-name">Ledger Nocturne</span>
+          <div class="chips">
+            <button class="chip" type="button" data-hex="#0C111A" aria-label="Copy HEX #0C111A"><span class="chip-dot" style="background:#0C111A"></span><span class="chip-hex">#0C111A</span></button>
+            <button class="chip" type="button" data-hex="#F3EDE3" aria-label="Copy HEX #F3EDE3"><span class="chip-dot" style="background:#F3EDE3"></span><span class="chip-hex">#F3EDE3</span></button>
+            <button class="chip" type="button" data-hex="#C79A54" aria-label="Copy HEX #C79A54"><span class="chip-dot" style="background:#C79A54"></span><span class="chip-hex">#C79A54</span></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="conversion" aria-labelledby="convTitle">
+        <p class="kicker">The full kit · $5</p>
+        <h3 id="convTitle">Need 2048×2560 PNGs for Figma, Canva, Photoshop &amp; Procreate?</h3>
+        <p class="conversion-copy">Editorial Paper Grain Kit is the finished version of what you are previewing: ready-to-place textures, both palettes, and the blend settings that keep them clean.</p>
+        <ul class="kit-list">
+          <li>5 textures — Clay, Nocturne, Heavy Grain, Fine Overlay, Transparent</li>
+          <li>2048 × 2560 px PNG · 2 palettes · application guide</li>
+          <li>Personal &amp; commercial use · instant download on Gumroad</li>
+        </ul>
+        <a class="btn btn-kit btn-accent" id="kitBtn" href="https://kkssm.gumroad.com/l/fldblf" target="_blank" rel="noopener noreferrer">
+          <span class="kit-loud">Get Editorial Paper Grain Kit — $5 <span class="arrow" aria-hidden="true">↗</span></span>
+          <span class="kit-quiet">View kit details on Gumroad <span class="arrow" aria-hidden="true">↗</span></span>
+        </a>
+        <p class="conversion-foot">One-time purchase · No subscription</p>
+      </section>
+
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>Sungmin Shin Studio</span><span class="dot" aria-hidden="true">·</span><span>Runs 100% in your browser. Images never leave your device.</span>
+  </footer>
+
+</div>
+
+<input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr-only" id="liveSays" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     Paper Grain Lab — single-file, zero-dependency, browser-local compositor
+     ===================================================================== */
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var GUMROAD_URL = 'https://kkssm.gumroad.com/l/fldblf';
+  var MAX_SOURCE_EDGE = 3200;   // largest side kept for the working canvas / export
+  var PREVIEW_EDGE = 1280;      // largest side used for the on-screen processed preview
+  var TILE = 512;               // procedural grain tile size
+  var REF_WIDTH = 1080;         // grain scale reference width
+
+  var SERIF = 'Georgia, "Times New Roman", serif';
+  var SANS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+
+  /* ---------------------------------------------------------------------
+     Presets
+     --------------------------------------------------------------------- */
+  var PRESETS = [
+    { id: 'clay',        name: 'Clay',         tier: 'free',   style: 'clay',     blend: 'overlay',   alphaK: 1.35, grainScale: 1.00, grain: 5,   vignette: 30, vig: '36,26,20', note: 'Warm paper · Free' },
+    { id: 'nocturne',    name: 'Nocturne',     tier: 'free',   style: 'nocturne', blend: 'screen',    alphaK: 0.62, grainScale: 0.90, grain: 5,   vignette: 32, vig: '6,9,16',   note: 'Cool paper · Free' },
+    { id: 'heavy-grain', name: 'Heavy Grain',  tier: 'locked', style: 'heavy',    blend: 'overlay',   alphaK: 1.30, grainScale: 1.35, grain: 9,   vignette: 34, vig: '36,26,20', note: 'Coarse · Kit' },
+    { id: 'fine-overlay',name: 'Fine Overlay', tier: 'locked', style: 'fine',     blend: 'soft-light',alphaK: 2.20, grainScale: 0.62, grain: 3.5, vignette: 26, vig: '36,26,20', note: 'Micro · Kit' },
+    { id: 'transparent', name: 'Transparent',  tier: 'locked', style: 'clear',    blend: 'soft-light',alphaK: 1.50, grainScale: 0.95, grain: 6,   vignette: 0,  vig: '36,26,20', note: 'Alpha · Kit' }
+  ];
+  function presetById(id) {
+    for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].id === id) return PRESETS[i];
+    return PRESETS[0];
+  }
+
+  /* ---------------------------------------------------------------------
+     Deterministic PRNG + wrapped value-noise field (tileable)
+     --------------------------------------------------------------------- */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function makeNoiseField(cells, seed) {
+    var rng = mulberry32(seed);
+    var grid = new Float32Array(cells * cells);
+    for (var i = 0; i < grid.length; i++) grid[i] = rng();
+    return function (x, y) {
+      var fx = x * cells, fy = y * cells;
+      var x0 = Math.floor(fx), y0 = Math.floor(fy);
+      var tx = fx - x0, ty = fy - y0;
+      tx = tx * tx * (3 - 2 * tx);
+      ty = ty * ty * (3 - 2 * ty);
+      var xa = ((x0 % cells) + cells) % cells, xb = (xa + 1) % cells;
+      var ya = ((y0 % cells) + cells) % cells, yb = (ya + 1) % cells;
+      var a = grid[ya * cells + xa], b = grid[ya * cells + xb];
+      var c = grid[yb * cells + xa], d = grid[yb * cells + xb];
+      return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+    };
+  }
+
+  /* ---------------------------------------------------------------------
+     Procedural grain tiles — generated once per style, cached offscreen
+     --------------------------------------------------------------------- */
+  var GRAIN_SEEDS = { clay: 1207, nocturne: 7719, heavy: 4411, fine: 9091, clear: 3301 };
+  var grainTiles = {};
+
+  function buildGrainTile(style) {
+    if (grainTiles[style]) return grainTiles[style];
+
+    var seed = GRAIN_SEEDS[style] || 1234;
+    var rng = mulberry32(seed);
+    var c = document.createElement('canvas');
+    c.width = TILE; c.height = TILE;
+    var ctx = c.getContext('2d');
+    var img = ctx.createImageData(TILE, TILE);
+    var data = img.data;
+
+    var nA = makeNoiseField(96, seed + 11);
+    var nB = makeNoiseField(24, seed + 23);
+    var nC = makeNoiseField(6, seed + 37);
+    var inv = 1 / TILE;
+
+    for (var y = 0; y < TILE; y++) {
+      var v = y * inv;
+      for (var x = 0; x < TILE; x++) {
+        var u = x * inv;
+        var fine = rng() * 2 - 1;
+        var mA = (nA(u, v) - 0.5) * 2;
+        var mB = (nB(u, v) - 0.5) * 2;
+        var mC = (nC(u, v) - 0.5) * 2;
+        var s = rng();
+        var dev, val, r, g, b;
+
+        if (style === 'clay') {
+          // warm paper: fine tooth + soft mottling + sparse fibres
+          dev = fine * 0.60 + mA * 0.36 + mB * 0.30 + mC * 0.16;
+          if (s < 0.0045) dev -= 0.85 + rng() * 0.55;
+          else if (s < 0.0080) dev += 0.70 + rng() * 0.45;
+          dev = dev < -1.35 ? -1.35 : dev > 1.35 ? 1.35 : dev;
+          val = 128 + dev * 100;
+          r = val + 7; g = val + 1; b = val - 8;
+
+        } else if (style === 'nocturne') {
+          // screen-blend tile: dark ground, cool bright grain for dark posters
+          var dn = fine * 0.50 + 0.06 + mA * 0.30 + mB * 0.16;
+          dev = dn > 0 ? dn : 0;
+          if (s < 0.022) dev = Math.max(dev, 0.42 + rng() * 0.58);
+          if (dev > 1.15) dev = 1.15;
+          val = Math.pow(dev, 1.35) * 235;
+          r = val * 0.82; g = val * 0.90; b = val * 1.00;
+
+        } else if (style === 'heavy') {
+          // coarse tooth: larger clumps and deeper pits
+          dev = fine * 0.42 + mA * 0.46 + mB * 0.52 + mC * 0.34;
+          if (s < 0.008) dev -= 0.95 + rng() * 0.6;
+          else if (s < 0.011) dev += 0.80 + rng() * 0.5;
+          dev = dev < -1.5 ? -1.5 : dev > 1.5 ? 1.5 : dev;
+          val = 128 + dev * 118;
+          r = val + 5; g = val + 1; b = val - 5;
+
+        } else if (style === 'fine') {
+          // micro-grain: almost entirely high frequency
+          dev = fine * 0.72 + mA * 0.26;
+          dev = dev < -1.3 ? -1.3 : dev > 1.3 ? 1.3 : dev;
+          val = 128 + dev * 100;
+          r = val + 2; g = val; b = val - 2;
+
+        } else {
+          // 'clear' — neutral alpha-like grain, no tint
+          dev = fine * 0.60 + mA * 0.32 + mC * 0.22;
+          dev = dev < -1.3 ? -1.3 : dev > 1.3 ? 1.3 : dev;
+          val = 128 + dev * 110;
+          r = val; g = val; b = val;
+        }
+
+        var idx = (y * TILE + x) * 4;
+        data[idx]     = r < 0 ? 0 : r > 255 ? 255 : r;
+        data[idx + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+        data[idx + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+        data[idx + 3] = 255;
+      }
+    }
+
+    ctx.putImageData(img, 0, 0);
+    grainTiles[style] = c;
+    return c;
+  }
+
+  /* ---------------------------------------------------------------------
+     Composite pipeline: image -> grain (blend) -> vignette
+     cfg: { presetId, grain, vignette } ; refWidth lets thumbnails use the
+     same grain scale as the studio preview.
+     --------------------------------------------------------------------- */
+  function renderComposite(ctx, src, w, h, cfg, refWidth) {
+    var preset = presetById(cfg.presetId);
+    var ref = refWidth || REF_WIDTH;
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, w, h);
+
+    // 1) Grain — cached pattern fill, blended over the image
+    var gAmt = Math.max(0, Math.min(12, cfg.grain));
+    if (gAmt > 0) {
+      var tile = buildGrainTile(preset.style);
+      var alpha = Math.pow(gAmt / 12, 0.9) * preset.alphaK;
+      var scale = (w / ref) * preset.grainScale;
+      if (scale <= 0) scale = 1;
+      ctx.save();
+      ctx.globalCompositeOperation = preset.blend;
+      ctx.globalAlpha = Math.min(1, alpha);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = ctx.createPattern(tile, 'repeat');
+      ctx.fillRect(0, 0, w / scale + 1, h / scale + 1);
+      ctx.restore();
+    }
+
+    // 2) Vignette — elliptical radial falloff in the preset's ink
+    var vAmt = Math.max(0, Math.min(45, cfg.vignette));
+    if (vAmt > 0) {
+      var a = Math.pow(vAmt / 45, 1.2) * 0.82;
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(1, h / w);
+      var R = w * Math.SQRT1_2;
+      var grad = ctx.createRadialGradient(0, 0, R * 0.38, 0, 0, R * 1.04);
+      grad.addColorStop(0,    'rgba(' + preset.vig + ',0)');
+      grad.addColorStop(0.55, 'rgba(' + preset.vig + ',' + (a * 0.16).toFixed(4) + ')');
+      grad.addColorStop(0.82, 'rgba(' + preset.vig + ',' + (a * 0.55).toFixed(4) + ')');
+      grad.addColorStop(1,    'rgba(' + preset.vig + ',' + a.toFixed(4) + ')');
+      ctx.fillStyle = grad;
+      ctx.fillRect(-w, -w, 2 * w, 2 * w);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  /* ---------------------------------------------------------------------
+     Canvas text helpers for the built-in sample cards
+     --------------------------------------------------------------------- */
+  function measureSpaced(ctx, text, spacing) {
+    var w = 0;
+    for (var i = 0; i < text.length; i++) {
+      w += ctx.measureText(text[i]).width + (i < text.length - 1 ? spacing : 0);
+    }
+    return w;
+  }
+  function drawSpaced(ctx, text, x, y, spacing) {
+    var cx = x;
+    for (var i = 0; i < text.length; i++) {
+      ctx.fillText(text[i], cx, y);
+      cx += ctx.measureText(text[i]).width + spacing;
+    }
+    return cx;
+  }
+  function wrapLines(ctx, text, maxWidth) {
+    var words = text.split(' ');
+    var lines = [];
+    var line = '';
+    for (var i = 0; i < words.length; i++) {
+      var test = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = words[i];
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  /* ---------------------------------------------------------------------
+     Built-in sample 01 — Clay Editorial Note (1200 × 1500)
+     --------------------------------------------------------------------- */
+  function makeSampleClay() {
+    var W = 1200, H = 1500;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    x.textBaseline = 'alphabetic';
+
+    x.fillStyle = '#F6F0E6';
+    x.fillRect(0, 0, W, H);
+
+    // top band
+    x.font = '600 21px ' + SANS;
+    x.fillStyle = '#645449';
+    drawSpaced(x, 'SUNGMIN SHIN STUDIO', 96, 92, 4.2);
+    var tr = 'NO. 04 — DEC 2026';
+    drawSpaced(x, tr, 1104 - measureSpaced(x, tr, 3), 92, 3);
+    x.strokeStyle = 'rgba(36,26,20,0.32)';
+    x.lineWidth = 1.4;
+    x.beginPath(); x.moveTo(96, 124); x.lineTo(1104, 124); x.stroke();
+
+    // kicker
+    x.fillStyle = '#A64228';
+    x.font = '700 23px ' + SANS;
+    drawSpaced(x, 'THE PAPER ISSUE', 96, 214, 5.5);
+
+    // headline
+    x.fillStyle = '#241A14';
+    x.font = '400 136px ' + SERIF;
+    var hl = ['The quiet', 'weight of', 'paper.'];
+    var y = 366;
+    for (var i = 0; i < hl.length; i++) { x.fillText(hl[i], 90, y); y += 144; }
+
+    // accent rule
+    x.fillStyle = '#A64228';
+    x.fillRect(96, 752, 84, 6);
+
+    // standfirst
+    x.fillStyle = '#241A14';
+    x.font = 'italic 400 44px ' + SERIF;
+    var sf = wrapLines(x, 'A small study of grain, margin, and the space a page keeps for thought.', 900);
+    y = 834;
+    for (i = 0; i < sf.length; i++) { x.fillText(sf[i], 96, y); y += 60; }
+
+    // body
+    x.fillStyle = '#645449';
+    x.font = '400 28px ' + SANS;
+    var bd = wrapLines(x, 'Good paper does not shout. It sits beneath the ink, holds the light at a slight angle, and gives every word somewhere to rest.', 790);
+    y = 984;
+    for (i = 0; i < bd.length; i++) { x.fillText(bd[i], 96, y); y += 45; }
+
+    // stat panel
+    x.fillStyle = '#EFE7DA';
+    x.fillRect(96, 1196, 1008, 166);
+    x.fillStyle = '#A64228';
+    x.font = '400 86px ' + SERIF;
+    x.fillText('05%', 128, 1310);
+    x.fillStyle = '#241A14';
+    x.font = '500 25px ' + SANS;
+    x.fillText('Default grain intensity', 452, 1262);
+    x.fillStyle = '#645449';
+    x.font = '400 24px ' + SANS;
+    x.fillText('enough to feel, not to see.', 452, 1300);
+
+    // footer
+    x.fillStyle = '#645449';
+    x.font = '400 21px ' + SANS;
+    x.fillText('Editorial Notes — Paper Grain Lab', 96, 1442);
+    x.textAlign = 'right';
+    x.fillText('01 / 01', 1104, 1442);
+    x.textAlign = 'left';
+
+    return c;
+  }
+
+  /* ---------------------------------------------------------------------
+     Built-in sample 02 — Nocturne Poster (1200 × 1600)
+     --------------------------------------------------------------------- */
+  function makeSampleNocturne() {
+    var W = 1200, H = 1600;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    x.textBaseline = 'alphabetic';
+
+    x.fillStyle = '#0C111A';
+    x.fillRect(0, 0, W, H);
+
+    // brass outline circle
+    x.strokeStyle = 'rgba(199,154,84,0.52)';
+    x.lineWidth = 1.5;
+    x.beginPath(); x.arc(852, 556, 318, 0, Math.PI * 2); x.stroke();
+
+    // top band
+    x.font = '600 21px ' + SANS;
+    x.fillStyle = '#C79A54';
+    drawSpaced(x, 'LEDGER NOCTURNE', 96, 92, 5.5);
+    var tr = 'POSTER SERIES — 07';
+    x.fillStyle = 'rgba(243,237,227,0.72)';
+    drawSpaced(x, tr, 1104 - measureSpaced(x, tr, 3.5), 92, 3.5);
+    x.strokeStyle = 'rgba(243,237,227,0.24)';
+    x.lineWidth = 1.4;
+    x.beginPath(); x.moveTo(96, 124); x.lineTo(1104, 124); x.stroke();
+
+    // headline
+    x.fillStyle = '#F3EDE3';
+    x.font = '400 150px ' + SERIF;
+    x.fillText('After', 88, 470);
+    x.fillText('Hours', 88, 612);
+
+    // accent rule + label
+    x.fillStyle = '#C79A54';
+    x.fillRect(96, 706, 72, 5);
+    x.font = '600 23px ' + SANS;
+    x.fillStyle = 'rgba(243,237,227,0.86)';
+    drawSpaced(x, 'FINE GRAIN FOR DARK ROOMS', 196, 715, 5.2);
+
+    // italic couplet
+    x.fillStyle = '#F3EDE3';
+    x.font = 'italic 400 46px ' + SERIF;
+    x.fillText('Light lingers at the edges.', 96, 828);
+    x.fillText('The centre stays still.', 96, 892);
+
+    // paragraph
+    x.fillStyle = 'rgba(243,237,227,0.68)';
+    x.font = '400 27px ' + SANS;
+    var pl = wrapLines(x, 'A poster study in cool, restrained contrast — a deep ink field, a warm brass accent, and grain fine enough to read as atmosphere.', 620);
+    var y = 1010;
+    for (var i = 0; i < pl.length; i++) { x.fillText(pl[i], 96, y); y += 43; }
+
+    // footer block
+    x.strokeStyle = 'rgba(199,154,84,0.5)';
+    x.lineWidth = 1.4;
+    x.beginPath(); x.moveTo(96, 1388); x.lineTo(1104, 1388); x.stroke();
+    x.fillStyle = '#F3EDE3';
+    x.font = '600 21px ' + SANS;
+    drawSpaced(x, 'SUNGMIN SHIN STUDIO', 96, 1450, 4.2);
+    var br = 'NOCTURNE — 02';
+    x.fillStyle = '#C79A54';
+    drawSpaced(x, br, 1104 - measureSpaced(x, br, 3.2), 1450, 3.2);
+
+    // vertical caption along the right edge
+    x.save();
+    x.translate(1134, 1540);
+    x.rotate(-Math.PI / 2);
+    x.fillStyle = 'rgba(243,237,227,0.42)';
+    x.font = '600 18px ' + SANS;
+    drawSpaced(x, '2048 × 2560 — FINE GRAIN', 0, 0, 5);
+    x.restore();
+
+    return c;
+  }
+
+  /* ---------------------------------------------------------------------
+     Preset thumbnails (drawn from the same cached grain tiles)
+     --------------------------------------------------------------------- */
+  function drawSwatch(canvas, preset) {
+    var w = 264, h = 88;
+    canvas.width = w; canvas.height = h;
+
+    var base = document.createElement('canvas');
+    base.width = w; base.height = h;
+    var bctx = base.getContext('2d');
+
+    if (preset.style === 'clear') {
+      var sq = 22;
+      for (var yy = 0; yy < h; yy += sq) {
+        for (var xx = 0; xx < w; xx += sq) {
+          bctx.fillStyle = (((xx / sq) + (yy / sq)) % 2 === 0) ? '#EFE7DA' : '#FBF8F3';
+          bctx.fillRect(xx, yy, sq, sq);
+        }
+      }
+    } else {
+      var fills = { clay: '#F6F0E6', nocturne: '#0C111A', heavy: '#EFE7DA', fine: '#FBF8F3' };
+      bctx.fillStyle = fills[preset.style] || '#F6F0E6';
+      bctx.fillRect(0, 0, w, h);
+    }
+
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    renderComposite(ctx, base, w, h, { presetId: preset.id, grain: preset.grain, vignette: preset.vignette }, w);
+  }
+
+  /* ---------------------------------------------------------------------
+     DOM references
+     --------------------------------------------------------------------- */
+  var stageWrap = $('#stageWrap');
+  var stage = $('#stage');
+  var view = $('#view');
+  var divider = $('#divider');
+  var handle = $('#handle');
+  var previewTag = $('#previewTag');
+  var imgMeta = $('#imgMeta');
+  var toastEl = $('#toast');
+  var liveSays = $('#liveSays');
+  var btnSample1 = $('#btnSample1');
+  var btnSample2 = $('#btnSample2');
+  var btnUpload = $('#btnUpload');
+  var fileInput = $('#fileInput');
+  var presetGrid = $('#presetGrid');
+  var presetDesc = $('#presetDesc');
+  var grainRange = $('#grainRange');
+  var grainOut = $('#grainOut');
+  var vigRange = $('#vigRange');
+  var vigOut = $('#vigOut');
+  var downloadBtn = $('#downloadBtn');
+  var unlockBtn = $('#unlockBtn');
+  var resetBtn = $('#resetBtn');
+  var lockNote = $('#lockNote');
+  var kitBtn = $('#kitBtn');
+
+  /* ---------------------------------------------------------------------
+     State
+     --------------------------------------------------------------------- */
+  var state = {
+    presetId: 'clay',
+    grain: 5,
+    vignette: 30,
+    split: 0.5,
+    sourceKind: 'sample1',
+    sourceLabel: 'Sample 01 — Clay Editorial Note',
+    sourceMeta: '1200 × 1500 px',
+    sourceCanvas: null
+  };
+
+  var procCanvas = document.createElement('canvas');
+  var procCtx = procCanvas.getContext('2d');
+  var viewDpr = 1;
+  var viewCtx = view.getContext('2d');
+  var presetButtons = [];
+
+  /* ---------------------------------------------------------------------
+     Processing + drawing
+     --------------------------------------------------------------------- */
+  function rebuildProcessed() {
+    if (!state.sourceCanvas) return;
+    var sw = state.sourceCanvas.width, sh = state.sourceCanvas.height;
+    var k = Math.min(1, PREVIEW_EDGE / Math.max(sw, sh));
+    var pw = Math.max(1, Math.round(sw * k));
+    var ph = Math.max(1, Math.round(sh * k));
+    if (procCanvas.width !== pw || procCanvas.height !== ph) {
+      procCanvas.width = pw; procCanvas.height = ph;
+    }
+    renderComposite(procCtx, state.sourceCanvas, pw, ph, state);
+  }
+
+  function layoutStage() {
+    if (!state.sourceCanvas) return;
+    var availW = stageWrap.clientWidth;
+    if (!availW) return;
+    var sw = state.sourceCanvas.width, sh = state.sourceCanvas.height;
+    var maxH = Math.min(Math.max(window.innerHeight * 0.62, 320), 620);
+    if (window.innerWidth <= 560) maxH = Math.min(maxH, window.innerHeight * 0.58);
+    var scale = Math.min(availW / sw, maxH / sh);
+    var w = Math.max(140, Math.round(sw * scale));
+    var h = Math.max(140, Math.round(sh * scale));
+    stage.style.width = w + 'px';
+    stage.style.height = h + 'px';
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewDpr = dpr;
+    var bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (view.width !== bw || view.height !== bh) { view.width = bw; view.height = bh; }
+    drawView();
+  }
+
+  function drawView() {
+    if (!state.sourceCanvas) return;
+    var dpr = viewDpr;
+    var cw = view.width / dpr, ch = view.height / dpr;
+    viewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    viewCtx.globalCompositeOperation = 'source-over';
+    viewCtx.globalAlpha = 1;
+    viewCtx.clearRect(0, 0, cw, ch);
+    viewCtx.imageSmoothingEnabled = true;
+    viewCtx.imageSmoothingQuality = 'high';
+
+    // LEFT of divider: flat original
+    viewCtx.drawImage(state.sourceCanvas, 0, 0, cw, ch);
+
+    // RIGHT of divider: grain + vignette composite
+    var dx = Math.round(state.split * cw * dpr) / dpr;
+    if (dx < cw) {
+      viewCtx.save();
+      viewCtx.beginPath();
+      viewCtx.rect(dx, 0, cw - dx, ch);
+      viewCtx.clip();
+      viewCtx.drawImage(procCanvas, 0, 0, cw, ch);
+      viewCtx.restore();
+    }
+
+    divider.style.left = dx + 'px';
+    handle.style.left = dx + 'px';
+    handle.setAttribute('aria-valuenow', String(Math.round(state.split * 100)));
+  }
+
+  var pendingFrame = false;
+  function refresh() {
+    if (pendingFrame) return;
+    pendingFrame = true;
+    window.requestAnimationFrame(function () {
+      pendingFrame = false;
+      rebuildProcessed();
+      drawView();
+    });
+  }
+
+  /* ---------------------------------------------------------------------
+     UI sync
+     --------------------------------------------------------------------- */
+  function syncUI() {
+    var p = presetById(state.presetId);
+    var locked = p.tier !== 'free';
+
+    grainRange.value = String(state.grain);
+    grainOut.textContent = state.grain.toFixed(1) + '%';
+    grainRange.style.setProperty('--fill', ((state.grain / 12) * 100).toFixed(2) + '%');
+
+    vigRange.value = String(state.vignette);
+    vigOut.textContent = Math.round(state.vignette) + '%';
+    vigRange.style.setProperty('--fill', ((state.vignette / 45) * 100).toFixed(2) + '%');
+
+    presetDesc.textContent = p.name + ' · ' + (locked ? 'Kit preview' : 'Free');
+
+    for (var i = 0; i < presetButtons.length; i++) {
+      var b = presetButtons[i];
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-preset') === p.id));
+    }
+
+    previewTag.hidden = !locked;
+    downloadBtn.hidden = locked;
+    unlockBtn.hidden = !locked;
+    lockNote.hidden = !locked;
+
+    // Single loud CTA rule: while a locked preset shows the terracotta Unlock
+    // button in Adjustments, demote the Kit card button to a quiet outline link.
+    kitBtn.classList.toggle('btn-accent', !locked);
+    kitBtn.classList.toggle('btn-secondary', locked);
+    kitBtn.classList.toggle('is-secondary', locked);
+
+    if (locked) {
+      lockNote.innerHTML = '<strong>' + p.name + '</strong> is a kit texture — the canvas shows a live approximation. Export is off for kit presets; the $5 kit ships all five as 2048 × 2560 px PNGs.';
+    }
+
+    stage.setAttribute('aria-label', 'Preview of ' + state.sourceLabel + ' with ' + p.name + ' texture');
+  }
+
+  function applyPreset(id) {
+    var p = presetById(id);
+    state.presetId = p.id;
+    state.grain = p.grain;
+    state.vignette = p.vignette;
+    syncUI();
+    refresh();
+  }
+
+  function commitSource(canvas, kind, label, meta) {
+    state.sourceCanvas = canvas;
+    state.sourceKind = kind;
+    state.sourceLabel = label;
+    state.sourceMeta = meta;
+    imgMeta.textContent = label + ' · ' + meta;
+    btnSample1.setAttribute('aria-pressed', String(kind === 'sample1'));
+    btnSample2.setAttribute('aria-pressed', String(kind === 'sample2'));
+    rebuildProcessed();
+    layoutStage();
+  }
+
+  /* ---------------------------------------------------------------------
+     Preset buttons
+     --------------------------------------------------------------------- */
+  var LOCK_SVG = '<svg width="10" height="11" viewBox="0 0 11 12" aria-hidden="true"><rect x="1.5" y="5" width="8" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3.3 5V3.6a2.2 2.2 0 0 1 4.4 0V5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+
+  function buildPresetButtons() {
+    for (var i = 0; i < PRESETS.length; i++) {
+      (function (p) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'preset';
+        b.setAttribute('data-preset', p.id);
+        b.setAttribute('aria-pressed', 'false');
+        b.setAttribute('aria-label', p.name + (p.tier === 'locked' ? ' — kit preview' : ' — free preset'));
+
+        var sw = document.createElement('span');
+        sw.className = 'preset-swatch';
+        var cv = document.createElement('canvas');
+        cv.setAttribute('aria-hidden', 'true');
+        sw.appendChild(cv);
+
+        var meta = document.createElement('span');
+        meta.className = 'preset-meta';
+        var nm = document.createElement('span');
+        nm.className = 'preset-name';
+        var tx = document.createElement('span');
+        tx.className = 'preset-text';
+        tx.textContent = p.name;
+        nm.appendChild(tx);
+        if (p.tier === 'locked') {
+          var lk = document.createElement('span');
+          lk.className = 'lock';
+          lk.innerHTML = LOCK_SVG;
+          nm.appendChild(lk);
+        }
+        var nt = document.createElement('span');
+        nt.className = 'preset-note';
+        nt.textContent = p.note;
+        meta.appendChild(nm);
+        meta.appendChild(nt);
+
+        b.appendChild(sw);
+        b.appendChild(meta);
+        b.addEventListener('click', function () { applyPreset(p.id); });
+        presetGrid.appendChild(b);
+        presetButtons.push(b);
+      })(PRESETS[i]);
+    }
+    for (var j = 0; j < presetButtons.length; j++) {
+      drawSwatch(presetButtons[j].querySelector('canvas'), presetById(presetButtons[j].getAttribute('data-preset')));
+    }
+  }
+
+  /* ---------------------------------------------------------------------
+     Sliders, reset, download
+     --------------------------------------------------------------------- */
+  grainRange.addEventListener('input', function () {
+    state.grain = parseFloat(grainRange.value) || 0;
+    syncUI();
+    refresh();
+  });
+  vigRange.addEventListener('input', function () {
+    state.vignette = parseFloat(vigRange.value) || 0;
+    syncUI();
+    refresh();
+  });
+
+  resetBtn.addEventListener('click', function () {
+    var p = presetById(state.presetId);
+    state.grain = p.grain;
+    state.vignette = p.vignette;
+    syncUI();
+    refresh();
+    showToast('Reset to ' + p.name + ' defaults');
+  });
+
+  var toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toastEl.classList.remove('show'); }, 1900);
+  }
+
+  function downloadPNG() {
+    var p = presetById(state.presetId);
+    if (p.tier !== 'free' || !state.sourceCanvas) return;
+
+    var out = document.createElement('canvas');
+    out.width = state.sourceCanvas.width;
+    out.height = state.sourceCanvas.height;
+    var octx = out.getContext('2d');
+    renderComposite(octx, state.sourceCanvas, out.width, out.height, state);
+
+    var filename = 'paper-grain-lab-' + p.id + '.png';
+    out.toBlob(function (blob) {
+      if (!blob) { showToast('Export failed — try a smaller image'); return; }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+      showToast('Exported ' + filename);
+    }, 'image/png');
+  }
+  downloadBtn.addEventListener('click', downloadPNG);
+
+  /* ---------------------------------------------------------------------
+     Before / After split divider (pointer + keyboard)
+     --------------------------------------------------------------------- */
+  var dragging = false;
+
+  function setSplitFromEvent(e) {
+    var r = stage.getBoundingClientRect();
+    if (!r.width) return;
+    var f = (e.clientX - r.left) / r.width;
+    state.split = Math.max(0.02, Math.min(0.98, f));
+    drawView();
+  }
+
+  stage.addEventListener('pointerdown', function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    dragging = true;
+    if (e.target === handle || (handle.contains && handle.contains(e.target))) {
+      try { handle.focus({ preventScroll: true }); } catch (err) { handle.focus(); }
+    }
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    setSplitFromEvent(e);
+    e.preventDefault();
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (dragging) setSplitFromEvent(e);
+  });
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = false;
+    try { stage.releasePointerCapture(e.pointerId); } catch (err) {}
+  }
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+
+  handle.addEventListener('keydown', function (e) {
+    var step = e.shiftKey ? 0.10 : 0.02;
+    var moved = true;
+    if (e.key === 'ArrowLeft') state.split -= step;
+    else if (e.key === 'ArrowRight') state.split += step;
+    else if (e.key === 'Home') state.split = 0.02;
+    else if (e.key === 'End') state.split = 0.98;
+    else moved = false;
+    if (moved) {
+      state.split = Math.max(0.02, Math.min(0.98, state.split));
+      drawView();
+      e.preventDefault();
+    }
+  });
+
+  /* ---------------------------------------------------------------------
+     Upload — file picker + drag & drop
+     --------------------------------------------------------------------- */
+  var MAX_EDGE_NOTE = MAX_SOURCE_EDGE;
+
+  function normalizeImage(source, nw, nh) {
+    var k = Math.min(1, MAX_SOURCE_EDGE / Math.max(nw, nh));
+    var w = Math.max(1, Math.round(nw * k));
+    var h = Math.max(1, Math.round(nh * k));
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, w, h);
+    return { canvas: c, w: w, h: h, scaled: k < 1, origW: nw, origH: nh };
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    var ok = /^image\/(jpeg|png|webp)$/i.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name || '');
+    if (!ok) { showToast('Use a JPG, PNG or WebP image'); return; }
+
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      var nw = img.naturalWidth || img.width;
+      var nh = img.naturalHeight || img.height;
+      if (!nw || !nh) { showToast('Could not read that image'); return; }
+      var res = normalizeImage(img, nw, nh);
+      var ext = (file.type && file.type.indexOf('/') > -1) ? file.type.split('/')[1].toUpperCase() : 'IMAGE';
+      if (ext === 'JPEG') ext = 'JPG';
+      var meta = res.w + ' × ' + res.h + ' px · ' + ext;
+      if (res.scaled) meta += ' · scaled from ' + nw + ' × ' + nh + ' (max ' + MAX_EDGE_NOTE + ' px)';
+      commitSource(res.canvas, 'upload', 'Upload — ' + (file.name || 'image'), meta);
+      syncUI();
+      showToast('Loaded ' + (file.name || 'image'));
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      showToast('Could not read that image');
+    };
+    img.src = url;
+  }
+
+  btnUpload.addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () {
+    if (fileInput.files && fileInput.files[0]) handleFile(fileInput.files[0]);
+    fileInput.value = '';
+  });
+
+  var dragDepth = 0;
+  function hasFiles(e) {
+    if (!e.dataTransfer) return false;
+    if (e.dataTransfer.types) {
+      for (var i = 0; i < e.dataTransfer.types.length; i++) {
+        if (e.dataTransfer.types[i] === 'Files') return true;
+      }
+    }
+    return false;
+  }
+  window.addEventListener('dragenter', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth++;
+    stageWrap.classList.add('is-dragging');
+  });
+  window.addEventListener('dragover', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  });
+  window.addEventListener('dragleave', function (e) {
+    if (!hasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) stageWrap.classList.remove('is-dragging');
+  });
+  window.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    stageWrap.classList.remove('is-dragging');
+    var dt = e.dataTransfer;
+    if (!dt) return;
+    if (dt.files && dt.files[0]) {
+      handleFile(dt.files[0]);
+    } else if (dt.items && dt.items.length) {
+      for (var i = 0; i < dt.items.length; i++) {
+        if (dt.items[i].kind === 'file') { handleFile(dt.items[i].getAsFile()); break; }
+      }
+    }
+  });
+  // fallback: dropping anywhere outside stage should not navigate away
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  /* ---------------------------------------------------------------------
+     Palette chips — 1-click HEX copy with inline "Copied" bubble
+     --------------------------------------------------------------------- */
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  var copyTimers = [];
+  function initChips() {
+    var chips = document.querySelectorAll('.chip');
+    for (var i = 0; i < chips.length; i++) {
+      (function (chip) {
+        chip.addEventListener('click', function () {
+          var hex = chip.getAttribute('data-hex');
+          var done = function (ok) {
+            if (ok) {
+              chip.classList.remove('is-copied');
+              void chip.offsetWidth; // restart animation
+              chip.classList.add('is-copied');
+              liveSays.textContent = hex + ' copied';
+              var idx = copyTimers.length;
+              copyTimers.push(window.setTimeout(function () { chip.classList.remove('is-copied'); }, 1400));
+            } else {
+              showToast('Copy failed — ' + hex);
+            }
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(hex).then(function () { done(true); }, function () { done(legacyCopy(hex)); });
+          } else {
+            done(legacyCopy(hex));
+          }
+        });
+      })(chips[i]);
+    }
+  }
+
+  /* ---------------------------------------------------------------------
+     Sample buttons + resize wiring + init
+     --------------------------------------------------------------------- */
+  var sample1, sample2;
+
+  btnSample1.addEventListener('click', function () {
+    commitSource(sample1, 'sample1', 'Sample 01 — Clay Editorial Note', '1200 × 1500 px');
+    applyPreset('clay');
+  });
+  btnSample2.addEventListener('click', function () {
+    commitSource(sample2, 'sample2', 'Sample 02 — Nocturne Poster', '1200 × 1600 px');
+    applyPreset('nocturne');
+  });
+
+  var lastWrapW = 0;
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(function () {
+      var w = stageWrap.clientWidth;
+      if (w && w !== lastWrapW) { lastWrapW = w; layoutStage(); }
+    }).observe(stageWrap);
+  }
+  window.addEventListener('resize', function () { layoutStage(); });
+
+  // small debug/verification hook (no UI impact)
+  window.__paperGrainLab = {
+    state: state,
+    PRESETS: PRESETS,
+    renderComposite: renderComposite,
+    rebuildProcessed: rebuildProcessed,
+    drawView: drawView
+  };
+
+  function init() {
+    sample1 = makeSampleClay();
+    sample2 = makeSampleNocturne();
+    buildPresetButtons();
+    initChips();
+    commitSource(sample1, 'sample1', 'Sample 01 — Clay Editorial Note', '1200 × 1500 px');
+    applyPreset('clay');
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
