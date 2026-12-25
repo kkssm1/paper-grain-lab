@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#F6F0E6">
 <title>Paper Grain Lab — Paper grain &amp; vignette compositor by Sungmin Shin Studio</title>
-<meta name="description" content="Add paper grain and vignette to any image in your browser. Compare before and after, preview five textures, and export a clean PNG. Images never leave your device.">
+<meta name="description" content="Add paper grain and vignette to any image in your browser. Compare before and after, try eight free textures, and export a clean PNG. Images never leave your device.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23F6F0E6'/%3E%3Crect x='2' y='2' width='12' height='12' fill='none' stroke='%23241A14' stroke-width='1.5'/%3E%3Crect x='5.5' y='5.5' width='5' height='5' fill='%23A64228'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -90,7 +90,7 @@
   .preset-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
   .block-label{margin:0;font-size:10.5px;font-weight:700;letter-spacing:.19em;text-transform:uppercase;color:var(--muted)}
   .swipe-hint{display:none;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-  .preset-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  .preset-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
   .preset{display:flex;flex-direction:column;min-width:0;padding:0;border:1px solid var(--border);border-radius:3px;background:var(--surface-2);overflow:hidden;text-align:left;cursor:pointer;transition:border-color .15s}
   .preset:hover{border-color:var(--border-strong)}
   .preset[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
@@ -190,6 +190,15 @@
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
+  .zoom-block{margin-top:14px;border:1px solid var(--border);border-radius:3px;background:var(--surface-2);padding:12px}
+  .zoom-block canvas{display:block;width:100%;max-width:420px;height:auto;border:1px solid var(--border)}
+  .zoom-note{margin:8px 0 0;font-size:12px;color:var(--muted)}
+  .sticky-download{display:none}
+  @media (max-width:720px){
+    body{padding-bottom:72px}
+    .sticky-download{display:flex;position:fixed;left:16px;right:16px;bottom:14px;z-index:40;height:50px;box-shadow:0 8px 24px rgba(36,26,20,.22)}
+  }
+
   /* ---------- Responsive ---------- */
   @media (max-width: 1000px){
     .studio{grid-template-columns:minmax(0,1fr);gap:22px}
@@ -264,6 +273,8 @@
         <div class="source-group" role="group" aria-label="Image source">
           <button class="seg" id="btnSample1" type="button" aria-pressed="true" aria-label="Sample 01 — Clay Editorial Note"><span class="long">Sample 01 · Clay Editorial Note</span><span class="short">Sample 01</span></button>
           <button class="seg" id="btnSample2" type="button" aria-pressed="false" aria-label="Sample 02 — Nocturne Poster"><span class="long">Sample 02 · Nocturne Poster</span><span class="short">Sample 02</span></button>
+          <button class="seg" id="btnSample3" type="button" aria-pressed="false" aria-label="Sample 03 — Café Menu"><span class="long">Sample 03 · Café Menu</span><span class="short">Sample 03</span></button>
+          <button class="seg" id="btnSample4" type="button" aria-pressed="false" aria-label="Sample 04 — Photo Scene"><span class="long">Sample 04 · Photo Scene</span><span class="short">Sample 04</span></button>
         </div>
         <button class="seg seg-upload" id="btnUpload" type="button">
           <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 10V2M3.5 5.2 7 1.7l3.5 3.5M2 12.3h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -290,6 +301,12 @@
         <span class="hint">Drag the divider to compare</span>
       </div>
 
+      <div class="zoom-block" id="zoomBlock" hidden>
+        <p class="block-label">100% grain preview · centre crop</p>
+        <canvas id="zoomCanvas" width="420" height="420" aria-label="100 percent centre crop of the processed preview"></canvas>
+        <p class="zoom-note">Shown at 1:1 from the processed preview so fine grain stays visible on a phone.</p>
+      </div>
+
       <div class="preset-block">
         <div class="preset-head">
           <p class="block-label" id="presetLabel">Texture preset</p>
@@ -306,7 +323,7 @@
       <section class="panel adjustments" aria-labelledby="adjTitle">
         <div class="panel-head">
           <h2 id="adjTitle">Adjustments</h2>
-          <span class="panel-aside" id="presetDesc">Clay · Free</span>
+          <span class="panel-aside" id="presetDesc">Warm Film · Free</span>
         </div>
 
         <div class="control">
@@ -325,12 +342,21 @@
           <input type="range" id="vigRange" min="0" max="45" step="1" value="30" style="--fill:66.67%">
         </div>
 
+        <div class="control">
+          <div class="control-head">
+            <label for="tempRange">Warmth / Coolness</label>
+            <output id="tempOut" for="tempRange">Warm 18</output>
+          </div>
+          <input type="range" id="tempRange" min="-50" max="50" step="1" value="18" style="--fill:68%">
+        </div>
+
         <div class="actions">
           <button class="btn btn-primary" id="downloadBtn" type="button">
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v8M3.4 6.1 7 9.7l3.6-3.6M2 12.4h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             Download PNG
           </button>
           <a class="btn btn-accent" id="unlockBtn" href="https://kkssm.gumroad.com/l/fldblf" target="_blank" rel="noopener noreferrer" hidden>Get Full Kit ($5) to Unlock <span class="arrow" aria-hidden="true">↗</span></a>
+          <button class="btn btn-ghost" id="zoomBtn" type="button" aria-pressed="false">100% zoom</button>
           <button class="btn btn-ghost" id="resetBtn" type="button">Reset</button>
         </div>
 
@@ -365,10 +391,10 @@
       <section class="conversion" aria-labelledby="convTitle">
         <p class="kicker">The full kit · $5</p>
         <h3 id="convTitle">Need 2048×2560 PNGs for Figma, Canva, Photoshop &amp; Procreate?</h3>
-        <p class="conversion-copy">Editorial Paper Grain Kit is the finished version of what you are previewing: ready-to-place textures, both palettes, and the blend settings that keep them clean.</p>
+        <p class="conversion-copy">Here you try the grain on your own image. The Editorial Paper Grain Kit gives you the ready-to-place original texture files for your own projects, with palettes and the blend settings that keep them clean.</p>
         <ul class="kit-list">
-          <li>5 textures — Clay, Nocturne, Heavy Grain, Fine Overlay, Transparent</li>
-          <li>2048 × 2560 px PNG · 2 palettes · application guide</li>
+          <li>Free to try here — Warm Film, Vintage, Natural, Clean Editorial, Dark Nocturne, Soft Photo, Transparent Overlay and Clay</li>
+          <li>Original texture files for Figma, Canva, Photoshop &amp; Procreate · palettes · application guide</li>
           <li>Personal &amp; commercial use · instant download on Gumroad</li>
         </ul>
         <a class="btn btn-kit btn-accent" id="kitBtn" href="https://kkssm.gumroad.com/l/fldblf" target="_blank" rel="noopener noreferrer">
@@ -387,6 +413,7 @@
 
 </div>
 
+<button class="btn btn-primary sticky-download" id="stickyDownloadBtn" type="button">Download PNG</button>
 <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="sr-only" id="liveSays" aria-live="polite"></div>
@@ -413,11 +440,14 @@
      Presets
      --------------------------------------------------------------------- */
   var PRESETS = [
-    { id: 'clay',        name: 'Clay',         tier: 'free',   style: 'clay',     blend: 'overlay',   alphaK: 1.35, grainScale: 1.00, grain: 5,   vignette: 30, vig: '36,26,20', note: 'Warm paper · Free' },
-    { id: 'nocturne',    name: 'Nocturne',     tier: 'free',   style: 'nocturne', blend: 'screen',    alphaK: 0.62, grainScale: 0.90, grain: 5,   vignette: 32, vig: '6,9,16',   note: 'Cool paper · Free' },
-    { id: 'heavy-grain', name: 'Heavy Grain',  tier: 'locked', style: 'heavy',    blend: 'overlay',   alphaK: 1.30, grainScale: 1.35, grain: 9,   vignette: 34, vig: '36,26,20', note: 'Coarse · Kit' },
-    { id: 'fine-overlay',name: 'Fine Overlay', tier: 'locked', style: 'fine',     blend: 'soft-light',alphaK: 2.20, grainScale: 0.62, grain: 3.5, vignette: 26, vig: '36,26,20', note: 'Micro · Kit' },
-    { id: 'transparent', name: 'Transparent',  tier: 'locked', style: 'clear',    blend: 'soft-light',alphaK: 1.50, grainScale: 0.95, grain: 6,   vignette: 0,  vig: '36,26,20', note: 'Alpha · Kit' }
+    { id: 'warm-film', name: 'Warm Film', tier: 'free', style: 'warmfilm', blend: 'overlay', alphaK: 1.55, grainScale: 0.92, grain: 7, vignette: 30, temp: 26, vig: '52,32,18', note: 'Warm film photo · Free' },
+    { id: 'vintage', name: 'Vintage', tier: 'free', style: 'vintage', blend: 'overlay', alphaK: 1.85, grainScale: 1.18, grain: 8.5, vignette: 36, temp: 20, vig: '58,40,20', note: 'Sepia & dust · Free' },
+    { id: 'natural', name: 'Natural', tier: 'free', style: 'natural', blend: 'soft-light', alphaK: 1.70, grainScale: 1.28, grain: 7, vignette: 22, temp: 4, vig: '40,48,34', note: 'Organic & soft · Free' },
+    { id: 'clean-editorial', name: 'Clean Editorial', tier: 'free', style: 'clean', blend: 'overlay', alphaK: 1.25, grainScale: 0.74, grain: 5, vignette: 16, temp: -6, vig: '28,34,32', note: 'Clean magazine · Free' },
+    { id: 'dark-nocturne', name: 'Dark Nocturne', tier: 'free', style: 'darknight', blend: 'screen', alphaK: 0.98, grainScale: 0.95, grain: 7, vignette: 34, temp: -10, vig: '6,9,16', note: 'For dark posters · Free' },
+    { id: 'soft-photo', name: 'Soft Photo', tier: 'free', style: 'soft', blend: 'soft-light', alphaK: 1.60, grainScale: 0.85, grain: 6.5, vignette: 24, temp: 12, vig: '52,36,26', note: 'Over photos · Free' },
+    { id: 'transparent-overlay', name: 'Transparent Overlay', tier: 'free', style: 'clear', blend: 'overlay', alphaK: 1.90, grainScale: 0.95, grain: 8, vignette: 0, temp: 0, vig: '36,26,20', note: 'Grain only · Free' },
+    { id: 'clay', name: 'Clay', tier: 'free', style: 'clay', blend: 'overlay', alphaK: 1.65, grainScale: 1.00, grain: 6.5, vignette: 30, temp: 14, vig: '36,26,20', note: 'Warm clay paper · Free' }
   ];
   function presetById(id) {
     for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].id === id) return PRESETS[i];
@@ -457,7 +487,7 @@
   /* ---------------------------------------------------------------------
      Procedural grain tiles — generated once per style, cached offscreen
      --------------------------------------------------------------------- */
-  var GRAIN_SEEDS = { clay: 1207, nocturne: 7719, heavy: 4411, fine: 9091, clear: 3301 };
+  var GRAIN_SEEDS = { clay: 1207, clear: 3301, clean: 2203, darknight: 2309, soft: 2503, warmfilm: 2609, vintage: 2711, natural: 2801 };
   var grainTiles = {};
 
   function buildGrainTile(style) {
@@ -475,6 +505,15 @@
     var nB = makeNoiseField(24, seed + 23);
     var nC = makeNoiseField(6, seed + 37);
     var inv = 1 / TILE;
+    // Vintage only: a few faint vertical scratch columns (tileable in x)
+    var scratchCol = new Float32Array(TILE);
+    if (style === 'vintage') {
+      for (var sc = 0; sc < 14; sc++) {
+        var sx = Math.floor(rng() * TILE);
+        scratchCol[sx] = 0.35 + rng() * 0.55;
+        if (sx + 1 < TILE) scratchCol[sx + 1] = Math.max(scratchCol[sx + 1], scratchCol[sx] * 0.45);
+      }
+    }
 
     for (var y = 0; y < TILE; y++) {
       var v = y * inv;
@@ -487,45 +526,64 @@
         var s = rng();
         var dev, val, r, g, b;
 
-        if (style === 'clay') {
-          // warm paper: fine tooth + soft mottling + sparse fibres
-          dev = fine * 0.60 + mA * 0.36 + mB * 0.30 + mC * 0.16;
-          if (s < 0.0045) dev -= 0.85 + rng() * 0.55;
+        if (style === 'warmfilm') {
+          // warm film photo: fine silver grain under soft colour clouds
+          dev = fine * 0.62 + mA * 0.30 + mB * 0.55 + mC * 0.52;
+          if (s < 0.0035) dev += 0.75 + rng() * 0.45;        // sparse bright dust
+          else if (s < 0.0060) dev -= 0.70 + rng() * 0.40;
+          dev = dev < -1.35 ? -1.35 : dev > 1.35 ? 1.35 : dev;
+          val = 128 + dev * 92;
+          r = val + 15; g = val + 3; b = val - 17;            // amber cast
+
+        } else if (style === 'vintage') {
+          // sepia old paper/photo: coarse blotches, dark pits, dust, scratches
+          dev = fine * 0.52 + mA * 0.46 + mB * 0.62 + mC * 0.58;
+          if (s < 0.014) dev -= 1.05 + rng() * 0.65;          // dark pits / foxing
+          else if (s < 0.020) dev += 0.85 + rng() * 0.55;     // white dust
+          dev += scratchCol[x] * (0.55 + 0.45 * mB);          // faint vertical scratches
+          dev = dev < -1.55 ? -1.55 : dev > 1.55 ? 1.55 : dev;
+          val = 128 + dev * 108;
+          r = val + 19; g = val + 5; b = val - 23;            // sepia cast
+
+        } else if (style === 'natural') {
+          // organic: mostly low-frequency clouds, very little harsh tooth
+          dev = fine * 0.36 + mA * 0.34 + mB * 0.68 + mC * 0.50;
+          if (s < 0.0040) dev += 0.55 + rng() * 0.35;        // pale fibres
+          else if (s < 0.0065) dev -= 0.50 + rng() * 0.30;
+          dev = dev < -1.25 ? -1.25 : dev > 1.25 ? 1.25 : dev;
+          val = 128 + dev * 88;
+          r = val - 4; g = val + 6; b = val - 6;              // faint green-grey
+
+        } else if (style === 'clay') {
+          // warm clay paper: fine tooth + soft mottling + sparse fibres
+          dev = fine * 0.60 + mA * 0.42 + mB * 0.38 + mC * 0.22;
+          if (s < 0.0045) dev -= 0.95 + rng() * 0.60;
           else if (s < 0.0080) dev += 0.70 + rng() * 0.45;
           dev = dev < -1.35 ? -1.35 : dev > 1.35 ? 1.35 : dev;
           val = 128 + dev * 100;
           r = val + 7; g = val + 1; b = val - 8;
 
-        } else if (style === 'nocturne') {
+        } else if (style === 'darknight') {
           // screen-blend tile: dark ground, cool bright grain for dark posters
-          var dn = fine * 0.50 + 0.06 + mA * 0.30 + mB * 0.16;
+          var dn = fine * 0.68 + 0.06 + mA * 0.38 + mB * 0.22;
           dev = dn > 0 ? dn : 0;
-          if (s < 0.022) dev = Math.max(dev, 0.42 + rng() * 0.58);
+          if (s < 0.040) dev = Math.max(dev, 0.48 + rng() * 0.62);
           if (dev > 1.15) dev = 1.15;
           val = Math.pow(dev, 1.35) * 235;
           r = val * 0.82; g = val * 0.90; b = val * 1.00;
 
-        } else if (style === 'heavy') {
-          // coarse tooth: larger clumps and deeper pits
-          dev = fine * 0.42 + mA * 0.46 + mB * 0.52 + mC * 0.34;
-          if (s < 0.008) dev -= 0.95 + rng() * 0.6;
-          else if (s < 0.011) dev += 0.80 + rng() * 0.5;
-          dev = dev < -1.5 ? -1.5 : dev > 1.5 ? 1.5 : dev;
-          val = 128 + dev * 118;
-          r = val + 5; g = val + 1; b = val - 5;
-
-        } else if (style === 'fine') {
+        } else if (style === 'clean' || style === 'soft') {
           // micro-grain: almost entirely high frequency
-          dev = fine * 0.72 + mA * 0.26;
+          dev = fine * (style === 'clean' ? 0.82 : 0.72) + mA * (style === 'soft' ? 0.42 : 0.30) + (style === 'soft' ? mB * 0.24 : 0);
           dev = dev < -1.3 ? -1.3 : dev > 1.3 ? 1.3 : dev;
           val = 128 + dev * 100;
-          r = val + 2; g = val; b = val - 2;
+          r = val + (style === 'soft' ? 8 : style === 'clean' ? -3 : 2); g = val + 1; b = val + (style === 'soft' ? -8 : style === 'clean' ? 5 : -2);
 
         } else {
           // 'clear' — neutral alpha-like grain, no tint
-          dev = fine * 0.60 + mA * 0.32 + mC * 0.22;
+          dev = fine * 0.85 + mA * 0.42 + mC * 0.28;
           dev = dev < -1.3 ? -1.3 : dev > 1.3 ? 1.3 : dev;
-          val = 128 + dev * 110;
+          val = 128 + dev * 128;
           r = val; g = val; b = val;
         }
 
@@ -573,6 +631,17 @@
       ctx.scale(scale, scale);
       ctx.fillStyle = ctx.createPattern(tile, 'repeat');
       ctx.fillRect(0, 0, w / scale + 1, h / scale + 1);
+      ctx.restore();
+    }
+
+    // 1b) Warmth / coolness wash
+    var tAmt = Math.max(-50, Math.min(50, cfg.temp || 0));
+    if (tAmt !== 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = Math.abs(tAmt) / 50 * 0.42;
+      ctx.fillStyle = tAmt > 0 ? 'rgb(255,138,54)' : 'rgb(64,118,255)';
+      ctx.fillRect(0, 0, w, h);
       ctx.restore();
     }
 
@@ -787,6 +856,48 @@
     return c;
   }
 
+
+  /* Built-in sample 03 — Café Menu (1200 × 1500) */
+  function makeSampleCafe() {
+    var W = 1200, H = 1500, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    x.fillStyle = '#F7F6F2'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#1F5C4D'; x.fillRect(0, 0, W, 250);
+    x.fillStyle = '#F7F6F2'; x.font = '400 92px ' + SERIF; x.fillText('Café Menu', 96, 150);
+    x.font = '600 22px ' + SANS; drawSpaced(x, 'FIELD NOTES COFFEE', 98, 205, 5);
+    var items = [['Espresso','4.0'],['Flat White','5.5'],['Paper Grain Latte','6.0'],['Matcha','6.5'],['Croissant','4.5'],['Seasonal Cake','7.0']];
+    var y = 390;
+    for (var i = 0; i < items.length; i++) {
+      x.fillStyle = '#1C211E'; x.font = '400 48px ' + SERIF; x.fillText(items[i][0], 96, y);
+      x.textAlign = 'right'; x.fillStyle = '#1F5C4D'; x.fillText(items[i][1], 1104, y); x.textAlign = 'left';
+      x.strokeStyle = 'rgba(28,33,30,0.18)'; x.beginPath(); x.moveTo(96, y + 34); x.lineTo(1104, y + 34); x.stroke();
+      y += 128;
+    }
+    x.fillStyle = '#645449'; x.font = '400 26px ' + SANS;
+    x.fillText('Baked in the morning · Beans roasted weekly', 96, 1400);
+    return c;
+  }
+
+  /* Built-in sample 04 — Photo Scene (1200 × 1500), procedural stand-in photo */
+  function makeSamplePhoto() {
+    var W = 1200, H = 1500, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    var sky = x.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#D9E4E2'); sky.addColorStop(0.55, '#F2E3CE'); sky.addColorStop(1, '#C98A5E');
+    x.fillStyle = sky; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#E8A15C'; x.beginPath(); x.arc(860, 360, 150, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#5C7263'; x.beginPath(); x.moveTo(0, 980);
+    x.bezierCurveTo(300, 760, 520, 900, 780, 820); x.bezierCurveTo(980, 760, 1100, 860, 1200, 820);
+    x.lineTo(1200, 1500); x.lineTo(0, 1500); x.closePath(); x.fill();
+    x.fillStyle = '#33463A'; x.beginPath(); x.moveTo(0, 1160);
+    x.bezierCurveTo(360, 980, 700, 1120, 1200, 1020); x.lineTo(1200, 1500); x.lineTo(0, 1500); x.closePath(); x.fill();
+    x.fillStyle = 'rgba(251,248,243,0.92)'; x.font = '400 76px ' + SERIF; x.fillText('Golden hour,', 96, 1320);
+    x.fillText('kept on paper.', 96, 1410);
+    return c;
+  }
+
   /* ---------------------------------------------------------------------
      Preset thumbnails (drawn from the same cached grain tiles)
      --------------------------------------------------------------------- */
@@ -807,14 +918,14 @@
         }
       }
     } else {
-      var fills = { clay: '#F6F0E6', nocturne: '#0C111A', heavy: '#EFE7DA', fine: '#FBF8F3' };
+      var fills = { clay: '#F6F0E6', clean: '#FAFAF7', darknight: '#0C111A', soft: '#F1E9DF', warmfilm: '#F3E0C2', vintage: '#EAD9B4', natural: '#EDF0E2' };
       bctx.fillStyle = fills[preset.style] || '#F6F0E6';
       bctx.fillRect(0, 0, w, h);
     }
 
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, w, h);
-    renderComposite(ctx, base, w, h, { presetId: preset.id, grain: preset.grain, vignette: preset.vignette }, w);
+    renderComposite(ctx, base, w, h, { presetId: preset.id, grain: preset.grain, vignette: preset.vignette, temp: preset.temp }, w);
   }
 
   /* ---------------------------------------------------------------------
@@ -831,6 +942,8 @@
   var liveSays = $('#liveSays');
   var btnSample1 = $('#btnSample1');
   var btnSample2 = $('#btnSample2');
+  var btnSample3 = $('#btnSample3');
+  var btnSample4 = $('#btnSample4');
   var btnUpload = $('#btnUpload');
   var fileInput = $('#fileInput');
   var presetGrid = $('#presetGrid');
@@ -839,6 +952,12 @@
   var grainOut = $('#grainOut');
   var vigRange = $('#vigRange');
   var vigOut = $('#vigOut');
+  var tempRange = $('#tempRange');
+  var tempOut = $('#tempOut');
+  var zoomBtn = $('#zoomBtn');
+  var zoomBlock = $('#zoomBlock');
+  var zoomCanvas = $('#zoomCanvas');
+  var stickyDownloadBtn = $('#stickyDownloadBtn');
   var downloadBtn = $('#downloadBtn');
   var unlockBtn = $('#unlockBtn');
   var resetBtn = $('#resetBtn');
@@ -849,9 +968,10 @@
      State
      --------------------------------------------------------------------- */
   var state = {
-    presetId: 'clay',
-    grain: 5,
+    presetId: 'warm-film',
+    grain: 7,
     vignette: 30,
+    temp: 26,
     split: 0.5,
     sourceKind: 'sample1',
     sourceLabel: 'Sample 01 — Clay Editorial Note',
@@ -878,6 +998,12 @@
       procCanvas.width = pw; procCanvas.height = ph;
     }
     renderComposite(procCtx, state.sourceCanvas, pw, ph, state);
+    if (!zoomBlock.hidden) {
+      var zctx = zoomCanvas.getContext('2d');
+      var zw = Math.min(420, pw), zh = Math.min(420, ph);
+      zoomCanvas.width = zw; zoomCanvas.height = zh;
+      zctx.drawImage(procCanvas, Math.max(0, (pw - zw) / 2), Math.max(0, (ph - zh) / 2), zw, zh, 0, 0, zw, zh);
+    }
   }
 
   function layoutStage() {
@@ -955,6 +1081,10 @@
     vigOut.textContent = Math.round(state.vignette) + '%';
     vigRange.style.setProperty('--fill', ((state.vignette / 45) * 100).toFixed(2) + '%');
 
+    tempRange.value = String(state.temp);
+    tempOut.textContent = state.temp === 0 ? 'Neutral' : (state.temp > 0 ? 'Warm ' + state.temp : 'Cool ' + Math.abs(state.temp));
+    tempRange.style.setProperty('--fill', (((state.temp + 50) / 100) * 100).toFixed(2) + '%');
+
     presetDesc.textContent = p.name + ' · ' + (locked ? 'Kit preview' : 'Free');
 
     for (var i = 0; i < presetButtons.length; i++) {
@@ -964,6 +1094,7 @@
 
     previewTag.hidden = !locked;
     downloadBtn.hidden = locked;
+    stickyDownloadBtn.hidden = locked;
     unlockBtn.hidden = !locked;
     lockNote.hidden = !locked;
 
@@ -974,7 +1105,7 @@
     kitBtn.classList.toggle('is-secondary', locked);
 
     if (locked) {
-      lockNote.innerHTML = '<strong>' + p.name + '</strong> is a kit texture — the canvas shows a live approximation. Export is off for kit presets; the $5 kit ships all five as 2048 × 2560 px PNGs.';
+      lockNote.innerHTML = '<strong>' + p.name + '</strong> is a kit texture — the canvas shows a live approximation. Export is off for kit presets; the $5 kit ships the original texture files for your own projects.';
     }
 
     stage.setAttribute('aria-label', 'Preview of ' + state.sourceLabel + ' with ' + p.name + ' texture');
@@ -985,6 +1116,7 @@
     state.presetId = p.id;
     state.grain = p.grain;
     state.vignette = p.vignette;
+    state.temp = p.temp || 0;
     syncUI();
     refresh();
   }
@@ -997,6 +1129,8 @@
     imgMeta.textContent = label + ' · ' + meta;
     btnSample1.setAttribute('aria-pressed', String(kind === 'sample1'));
     btnSample2.setAttribute('aria-pressed', String(kind === 'sample2'));
+    btnSample3.setAttribute('aria-pressed', String(kind === 'sample3'));
+    btnSample4.setAttribute('aria-pressed', String(kind === 'sample4'));
     rebuildProcessed();
     layoutStage();
   }
@@ -1068,10 +1202,23 @@
     refresh();
   });
 
+  tempRange.addEventListener('input', function () {
+    state.temp = parseFloat(tempRange.value) || 0;
+    syncUI();
+    refresh();
+  });
+  zoomBtn.addEventListener('click', function () {
+    var on = zoomBlock.hidden;
+    zoomBlock.hidden = !on;
+    zoomBtn.setAttribute('aria-pressed', String(on));
+    if (on) rebuildProcessed();
+  });
+
   resetBtn.addEventListener('click', function () {
     var p = presetById(state.presetId);
     state.grain = p.grain;
     state.vignette = p.vignette;
+    state.temp = p.temp || 0;
     syncUI();
     refresh();
     showToast('Reset to ' + p.name + ' defaults');
@@ -1110,6 +1257,7 @@
     }, 'image/png');
   }
   downloadBtn.addEventListener('click', downloadPNG);
+  stickyDownloadBtn.addEventListener('click', downloadPNG);
 
   /* ---------------------------------------------------------------------
      Before / After split divider (pointer + keyboard)
@@ -1307,7 +1455,7 @@
   /* ---------------------------------------------------------------------
      Sample buttons + resize wiring + init
      --------------------------------------------------------------------- */
-  var sample1, sample2;
+  var sample1, sample2, sample3, sample4;
 
   btnSample1.addEventListener('click', function () {
     commitSource(sample1, 'sample1', 'Sample 01 — Clay Editorial Note', '1200 × 1500 px');
@@ -1315,7 +1463,15 @@
   });
   btnSample2.addEventListener('click', function () {
     commitSource(sample2, 'sample2', 'Sample 02 — Nocturne Poster', '1200 × 1600 px');
-    applyPreset('nocturne');
+    applyPreset('dark-nocturne');
+  });
+  btnSample3.addEventListener('click', function () {
+    commitSource(sample3, 'sample3', 'Sample 03 — Café Menu', '1200 × 1500 px');
+    applyPreset('clean-editorial');
+  });
+  btnSample4.addEventListener('click', function () {
+    commitSource(sample4, 'sample4', 'Sample 04 — Photo Scene', '1200 × 1500 px');
+    applyPreset('warm-film');
   });
 
   var lastWrapW = 0;
@@ -1339,10 +1495,12 @@
   function init() {
     sample1 = makeSampleClay();
     sample2 = makeSampleNocturne();
+    sample3 = makeSampleCafe();
+    sample4 = makeSamplePhoto();
     buildPresetButtons();
     initChips();
     commitSource(sample1, 'sample1', 'Sample 01 — Clay Editorial Note', '1200 × 1500 px');
-    applyPreset('clay');
+    applyPreset('warm-film');
   }
 
   init();
